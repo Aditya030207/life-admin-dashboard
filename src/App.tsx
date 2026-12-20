@@ -370,7 +370,11 @@ function App() {
                   </div>
                   <button
                     className="panel-link"
-                    onClick={() => setView("All records")}
+                    onClick={() => {
+                      setQuery("");
+                      setFilter("All");
+                      setView("All records");
+                    }}
                   >
                     View all records <ArrowUpRight size={15} />
                   </button>
@@ -441,6 +445,7 @@ function App() {
                       key={k}
                       onClick={() => {
                         setFilter(k);
+                        setQuery("");
                         setView("All records");
                       }}
                     >

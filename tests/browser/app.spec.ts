@@ -358,6 +358,30 @@ test("contact fields persist and participate in search", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("overview record shortcuts replace stale search and type filters", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "All records", exact: true }).click();
+  await page.getByRole("textbox", { name: "Search records" }).fill("Internet bill");
+  await expect(page.getByRole("button", { name: /Internet bill/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await page
+    .locator(".type-grid")
+    .getByRole("button", { name: /^Contact\b/ })
+    .click();
+  await expect(page.getByLabel("Filter by type")).toHaveValue("Contact");
+  await expect(page.getByLabel("Search records")).toHaveValue("");
+  await expect(page.getByRole("button", { name: /Alex.*insurance advisor/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await page.getByRole("button", { name: "View all records", exact: true }).click();
+  await expect(page.getByLabel("Filter by type")).toHaveValue("All");
+  await expect(page.getByRole("button", { name: /Internet bill/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Alex.*insurance advisor/ })).toBeVisible();
+});
+
 test("record dialogs contain focus, support Escape and restore their opener", async ({
   page,
 }) => {

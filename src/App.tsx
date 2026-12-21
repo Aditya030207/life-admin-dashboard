@@ -226,6 +226,10 @@ function App() {
                 onClick={() => {
                   setView(String(name));
                   setDetail(null);
+                  if (String(name) !== "All records") {
+                    setQuery("");
+                    setFilter("All");
+                  }
                 }}
               >
                 <C size={19} />

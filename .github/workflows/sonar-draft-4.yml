@@ -36,6 +36,13 @@ jobs:
           npm --prefix ../scan-support/coverage-tools install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chrome
           node ../scan-support/coverage-tools/measure.mjs
+      - name: Save measured LCOV evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: life-admin-draft-4-browser-coverage
+          path: repair/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
       - name: Scan the exact protected repair commit
         working-directory: repair
         env:

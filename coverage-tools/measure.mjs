@@ -54,13 +54,14 @@ const server = await createServer({
         injectTo: "head",
         children: `{
           const page = crypto.randomUUID();
-          const send = () => {
-            if (globalThis.__coverage__) {
-              navigator.sendBeacon("${route}", JSON.stringify({ page, coverage: globalThis.__coverage__ }));
-            }
-          };
-          setInterval(send, 100);
-          addEventListener("pagehide", send);
+          let previous;
+          setInterval(() => {
+            if (!globalThis.__coverage__) return;
+            const payload = JSON.stringify({ page, coverage: globalThis.__coverage__ });
+            if (payload === previous) return;
+            previous = payload;
+            fetch("${route}", { method: "POST", body: payload }).catch(() => {});
+          }, 100);
         }`,
       }];
     },

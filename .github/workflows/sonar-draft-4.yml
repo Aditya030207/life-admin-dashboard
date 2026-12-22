@@ -9,10 +9,15 @@ permissions:
 jobs:
   sonar-draft:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          path: scan-support
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: repair
           ref: 3508f300e52468dd511faf4e092109bd847f925b
           fetch-depth: 0
           persist-credentials: false
@@ -20,11 +25,19 @@ jobs:
         with:
           node-version: 24
       - name: Install locked dependencies and pinned scanner
+        working-directory: repair
         run: |
           test "$(git rev-parse HEAD)" = 3508f300e52468dd511faf4e092109bd847f925b
           npm ci --ignore-scripts
           npm exec --yes --package=@sonar/scan@5.1.0 -- sonar-scanner-npm --version
+      - name: Measure coverage from both unchanged browser tests
+        working-directory: repair
+        run: |
+          npm --prefix ../scan-support/coverage-tools install --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chrome
+          node ../scan-support/coverage-tools/measure.mjs
       - name: Scan the exact protected repair commit
+        working-directory: repair
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_DRAFT4_SCAN_TOKEN }}
         run: |
@@ -34,6 +47,7 @@ jobs:
             -Dsonar.projectKey=Aditya030207_life-admin-dashboard \
             -Dsonar.sources=src \
             -Dsonar.tests=tests \
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info \
             -Dsonar.pullrequest.key=4 \
             -Dsonar.pullrequest.branch=ci-night-doctor/tirion-two-route-fix \
             -Dsonar.pullrequest.base=main \

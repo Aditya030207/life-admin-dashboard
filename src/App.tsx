@@ -165,6 +165,11 @@ function App() {
   const activeReminders = data.reminders
     .filter((r) => !r.done)
     .sort((a, b) => a.due.localeCompare(b.due));
+  const openRecords = (kind = "All") => {
+    setQuery("");
+    setFilter(kind);
+    setView("All records");
+  };
   const newRecord = () => {
     setEdit({ ...blank(), category: data.categories[0] });
     setError("");
@@ -370,7 +375,7 @@ function App() {
                   </div>
                   <button
                     className="panel-link"
-                    onClick={() => setView("All records")}
+                    onClick={() => openRecords()}
                   >
                     View all records <ArrowUpRight size={15} />
                   </button>
@@ -439,10 +444,7 @@ function App() {
                   {kinds.map((k) => (
                     <button
                       key={k}
-                      onClick={() => {
-                        setFilter(k);
-                        setView("All records");
-                      }}
+                      onClick={() => openRecords(k)}
                     >
                       <FolderOpen size={20} />
                       <strong>{k}</strong>

@@ -1,0 +1,41 @@
+name: SonarQube exact Life Admin draft
+on:
+  push:
+    branches: [ci-night-doctor/scan-draft-4]
+
+permissions:
+  contents: read
+
+jobs:
+  sonar-draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 3508f300e52468dd511faf4e092109bd847f925b
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Install locked dependencies and pinned scanner
+        run: |
+          test "$(git rev-parse HEAD)" = 3508f300e52468dd511faf4e092109bd847f925b
+          npm ci --ignore-scripts
+          npm exec --yes --package=@sonar/scan@5.1.0 -- sonar-scanner-npm --version
+      - name: Scan the exact protected repair commit
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_DRAFT4_SCAN_TOKEN }}
+        run: |
+          npm exec --offline --yes --package=@sonar/scan@5.1.0 -- sonar-scanner-npm \
+            -Dsonar.host.url=https://sonarcloud.io \
+            -Dsonar.organization=aditya030207 \
+            -Dsonar.projectKey=Aditya030207_life-admin-dashboard \
+            -Dsonar.sources=src \
+            -Dsonar.tests=tests \
+            -Dsonar.pullrequest.key=4 \
+            -Dsonar.pullrequest.branch=ci-night-doctor/tirion-two-route-fix \
+            -Dsonar.pullrequest.base=main \
+            -Dsonar.scm.revision=3508f300e52468dd511faf4e092109bd847f925b \
+            -Dsonar.qualitygate.wait=true

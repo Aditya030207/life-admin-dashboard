@@ -1,0 +1,129 @@
+name: SonarQube exact year-zero repair
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Exact source-only repair commit on the approved baseline
+        required: true
+        type: string
+      draft:
+        description: Open draft pull request number
+        required: true
+        type: string
+      branch:
+        description: Draft head branch
+        required: true
+        type: string
+      digest:
+        description: SHA-256 of the verified src/domain.ts candidate
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  scan:
+    if: github.repository == 'Aditya030207/life-admin-dashboard'
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Bind the scan to the approved source-only draft
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          const { revision, draft, branch, digest } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).inputs;
+          assert.match(revision, /^[a-f0-9]{40}$/);
+          assert.match(draft, /^[1-9][0-9]*$/);
+          assert.match(digest, /^[a-f0-9]{64}$/);
+          assert.match(branch, /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,199}$/);
+          const api = async path => {
+            const response = await fetch(`https://api.github.com/repos/Aditya030207/life-admin-dashboard/${path}`, {
+              headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, 'User-Agent': 'CI-Night-Doctor' },
+              redirect: 'error', signal: AbortSignal.timeout(15000),
+            });
+            assert.equal(response.ok, true);
+            return response.json();
+          };
+          const [pr, commit, source] = await Promise.all([
+            api(`pulls/${draft}`), api(`commits/${revision}`), api(`contents/src/domain.ts?ref=${revision}`),
+          ]);
+          assert.equal(pr.state, 'open');
+          assert.equal(pr.draft, true);
+          assert.equal(pr.head.sha, revision);
+          assert.equal(pr.head.ref, branch);
+          assert.equal(pr.head.repo.full_name, 'Aditya030207/life-admin-dashboard');
+          assert.equal(pr.base.ref, 'main');
+          assert.equal(pr.base.repo.full_name, 'Aditya030207/life-admin-dashboard');
+          assert.equal(commit.parents.length, 1);
+          assert.equal(commit.parents[0].sha, 'bd36833b28d0bdf0992a6e115c6af887b8d2aaec');
+          assert.equal(commit.files.length, 1);
+          assert.equal(commit.files[0].filename, 'src/domain.ts');
+          assert.equal(commit.files[0].status, 'modified');
+          assert.equal(source.encoding, 'base64');
+          assert.equal(createHash('sha256').update(Buffer.from(source.content, 'base64')).digest('hex'), digest);
+          console.log('Exact draft, baseline, source path, and candidate digest verified.');
+          NODE
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Measure protected date coverage on the exact candidate
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          npm ci --ignore-scripts
+          npm install --no-save --no-package-lock --ignore-scripts @vitest/coverage-v8@5.0.3
+          npm test -- --coverage.enabled --coverage.reporter=lcov --coverage.include=src/domain.ts
+          npm run build
+          test -s coverage/lcov.info
+          npm exec --yes --package=@sonar/scan@5.1.0 -- sonar-scanner-npm --version
+      - name: Authenticate to the bound SonarQube project
+        id: sonar-auth
+        if: env.SONAR_FALLBACK == ''
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad
+        env:
+          SONAR_FALLBACK: ${{ secrets.SONAR_YEAR_ZERO_SCAN_TOKEN }}
+        with:
+          project-key: Aditya030207_life-admin-dashboard
+          export-env: false
+      - name: Scan the exact draft revision with measured coverage
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_YEAR_ZERO_SCAN_TOKEN || steps.sonar-auth.outputs.sonar-token }}
+          REVISION: ${{ inputs.revision }}
+          DRAFT: ${{ inputs.draft }}
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          npm exec --offline --yes --package=@sonar/scan@5.1.0 -- sonar-scanner-npm \
+            -Dsonar.host.url=https://sonarcloud.io \
+            -Dsonar.organization=aditya030207 \
+            -Dsonar.projectKey=Aditya030207_life-admin-dashboard \
+            -Dsonar.sources=src \
+            -Dsonar.tests=tests \
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info \
+            "-Dsonar.pullrequest.key=$DRAFT" \
+            "-Dsonar.pullrequest.branch=$BRANCH" \
+            -Dsonar.pullrequest.base=main \
+            "-Dsonar.scm.revision=$REVISION" \
+            -Dsonar.qualitygate.wait=true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: exact-year-zero-coverage
+          path: |
+            coverage/lcov.info
+            .scannerwork/report-task.txt
+          if-no-files-found: warn

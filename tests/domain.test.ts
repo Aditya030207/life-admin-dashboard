@@ -32,6 +32,12 @@ describe("monthly attention", () => {
       true,
     );
   });
+  it("rejects year zero outside the supported calendar range", () => {
+    const base = seed().records[0];
+    expect(recordSchema.safeParse({ ...base, due: "0000-01-01" }).success).toBe(false);
+    expect(recordSchema.safeParse({ ...base, due: "0001-01-01" }).success).toBe(true);
+    expect(recordSchema.safeParse({ ...base, due: "9999-12-31" }).success).toBe(true);
+  });
   it("cascades record deletion without touching other records", () => {
     const data = seed();
     data.attachments.push({

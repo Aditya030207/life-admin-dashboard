@@ -13,6 +13,7 @@ export const dateSchema = z
   .refine(
     (v) =>
       /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+      !v.startsWith("0000-") &&
       !isNaN(Date.parse(v)) &&
       new Date(v).toISOString().slice(0, 10) === v,
     "Choose a valid date",

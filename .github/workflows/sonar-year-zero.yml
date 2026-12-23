@@ -31,10 +31,17 @@ jobs:
           test -s coverage/lcov.info
           npm exec --yes --package=@sonar/scan@5.1.0 -- sonar-scanner-npm --version
       - name: Authenticate to the bound SonarQube project
+        id: sonar-auth
+        if: env.SONAR_FALLBACK == ''
         uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad
+        env:
+          SONAR_FALLBACK: ${{ secrets.SONAR_YEAR_ZERO_SCAN_TOKEN }}
         with:
           project-key: Aditya030207_life-admin-dashboard
+          export-env: false
       - name: Scan the exact draft revision with measured coverage
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_YEAR_ZERO_SCAN_TOKEN || steps.sonar-auth.outputs.sonar-token }}
         run: |
           npm exec --offline --yes --package=@sonar/scan@5.1.0 -- sonar-scanner-npm \
             -Dsonar.host.url=https://sonarcloud.io \

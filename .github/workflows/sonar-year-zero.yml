@@ -1,0 +1,50 @@
+name: SonarQube exact year-zero repair
+
+on:
+  push:
+    branches: [ci-night-doctor/scan-year-zero]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  scan:
+    if: github.repository == 'Aditya030207/life-admin-dashboard'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: eaaf246f7a475bad304eecc7a05dcbeeccfaf8bd
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Measure protected date coverage on the exact candidate
+        run: |
+          test "$(git rev-parse HEAD)" = eaaf246f7a475bad304eecc7a05dcbeeccfaf8bd
+          npm ci --ignore-scripts
+          npm install --no-save --no-package-lock --ignore-scripts @vitest/coverage-v8@5.0.3
+          npm test -- --coverage.enabled --coverage.reporter=lcov --coverage.include=src/domain.ts
+          test -s coverage/lcov.info
+          npm exec --yes --package=@sonar/scan@5.1.0 -- sonar-scanner-npm --version
+      - name: Authenticate to the bound SonarQube project
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad
+        with:
+          project-key: Aditya030207_life-admin-dashboard
+      - name: Scan the exact draft revision with measured coverage
+        run: |
+          npm exec --offline --yes --package=@sonar/scan@5.1.0 -- sonar-scanner-npm \
+            -Dsonar.host.url=https://sonarcloud.io \
+            -Dsonar.organization=aditya030207 \
+            -Dsonar.projectKey=Aditya030207_life-admin-dashboard \
+            -Dsonar.sources=src \
+            -Dsonar.tests=tests \
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info \
+            -Dsonar.pullrequest.key=5 \
+            -Dsonar.pullrequest.branch=ci-night-doctor/year-zero-verification \
+            -Dsonar.pullrequest.base=main \
+            -Dsonar.scm.revision=eaaf246f7a475bad304eecc7a05dcbeeccfaf8bd \
+            -Dsonar.qualitygate.wait=true

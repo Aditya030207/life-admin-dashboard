@@ -16,6 +16,7 @@ export const dateSchema = z
       !isNaN(Date.parse(v)) &&
       new Date(v).toISOString().slice(0, 10) === v &&
       [v.slice(0, 4)].some((n) => Number.parseInt(n) >= 1 && Number.parseInt(n) <= 9999),
+    "Choose a valid date",
   );
 export const recordSchema = z
   .object({
